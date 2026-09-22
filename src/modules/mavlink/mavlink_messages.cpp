@@ -125,6 +125,8 @@
 #include "streams/VFR_HUD.hpp"
 #include "streams/VIBRATION.hpp"
 #include "streams/WIND_COV.hpp"
+#include "streams/ZEBU_SWARM_DRONE_STATE.hpp"
+#include "streams/ZEBU_SWARM_COMMAND.hpp"
 #if defined(MAVLINK_MSG_ID_FIGURE_EIGHT_EXECUTION_STATUS)
 #include "streams/FIGURE_EIGHT_EXECUTION_STATUS.hpp"
 #endif // MAVLINK_MSG_ID_FIGURE_EIGHT_EXECUTION_STATUS
@@ -529,6 +531,12 @@ static const StreamListItem streams_list[] = {
 #if defined(GLOBAL_POSITION_SENSOR_HPP)
 	create_stream_list_item<MavlinkStreamGlobalPositionSensor>(),
 #endif // GLOBAL_POSITION_SENSOR_HPP
+#if defined(ZEBU_SWARM_COMMAND_HPP)
+	create_stream_list_item<MavlinkStreamZebuSwarmCommand>(),
+#endif // ZEBU_SWARM_COMMAND_HPP
+#if defined(ZEBU_SWARM_DRONE_STATE_HPP)
+	create_stream_list_item<MavlinkStreamZebuSwarmDroneState>(),
+#endif // ZEBU_SWARM_DRONE_STATE_HPP
 };
 
 const char *get_stream_name(const uint16_t msg_id)

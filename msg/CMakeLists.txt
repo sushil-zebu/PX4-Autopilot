@@ -249,6 +249,8 @@ set(msg_files
 	Vtx.msg
 	WheelEncoders.msg
 	YawEstimatorStatus.msg
+	ZebuSwarmCommand.msg
+	ZebuSwarmDroneState.msg
 	versioned/ActuatorMotors.msg
 	versioned/ActuatorServos.msg
 	versioned/AirspeedValidated.msg

@@ -296,6 +296,12 @@ MavlinkReceiver::handle_message(mavlink_message_t *msg)
 	case MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM:
 		handle_message_open_drone_id_system(msg);
 		break;
+	case MAVLINK_MSG_ID_ZEBU_SWARM_DRONE_STATE:
+		handle_message_zebu_swarm_drone_state(msg);
+		break;
+	case MAVLINK_MSG_ID_ZEBU_SWARM_COMMAND:
+		handle_message_zebu_swarm_command(msg);
+		break;
 
 #if defined(MAVLINK_MSG_ID_RANGING_BEACON)
 
@@ -4073,6 +4079,51 @@ void MavlinkReceiver::update_message_statistics(const mavlink_message_t &message
 	}
 
 #endif // !CONSTRAINED_FLASH
+}
+
+void MavlinkReceiver::handle_message_zebu_swarm_drone_state(mavlink_message_t *msg)
+{
+	mavlink_zebu_swarm_drone_state_t mavlink_state;
+	mavlink_msg_zebu_swarm_drone_state_decode(msg, &mavlink_state);
+
+	zebu_swarm_drone_state_s uorb_state{};
+	memset(&uorb_state, 0, sizeof(uorb_state));
+
+	uorb_state.timestamp            = hrt_absolute_time();
+	uorb_state.drone_id             = mavlink_state.drone_id;
+	uorb_state.x                    = mavlink_state.x;
+	uorb_state.y                    = mavlink_state.y;
+	uorb_state.z                    = mavlink_state.z;
+	uorb_state.vx                   = mavlink_state.vx;
+	uorb_state.vy                   = mavlink_state.vy;
+	uorb_state.vz                   = mavlink_state.vz;
+	uorb_state.arming_state         = mavlink_state.arming_state;
+	uorb_state.swarm_state          = mavlink_state.swarm_state;
+	uorb_state.num_completed_tasks  = mavlink_state.num_completed_tasks;
+
+	for (int i = 0; i < 16; i++) {
+		uorb_state.completed_task_ids[i] = mavlink_state.completed_task_ids[i];
+	}
+
+	_zebu_swarm_drone_state_pub.publish(uorb_state);
+}
+
+void MavlinkReceiver::handle_message_zebu_swarm_command(mavlink_message_t *msg)
+{
+	mavlink_zebu_swarm_command_t mavlink_cmd;
+	mavlink_msg_zebu_swarm_command_decode(msg, &mavlink_cmd);
+
+	zebu_swarm_command_s uorb_cmd{};
+	memset(&uorb_cmd, 0, sizeof(uorb_cmd));
+
+	uorb_cmd.timestamp       = hrt_absolute_time();
+	uorb_cmd.source_drone_id = mavlink_cmd.source_drone_id;
+	uorb_cmd.target_drone_id = mavlink_cmd.target_drone_id;
+	uorb_cmd.command         = mavlink_cmd.command;
+	uorb_cmd.param1          = mavlink_cmd.param1;
+	uorb_cmd.param2          = mavlink_cmd.param2;
+
+	_zebu_swarm_command_pub.publish(uorb_cmd);
 }
 
 void MavlinkReceiver::print_detailed_rx_stats() const

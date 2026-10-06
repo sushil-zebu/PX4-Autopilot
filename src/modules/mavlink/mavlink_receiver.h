@@ -378,8 +378,9 @@ private:
 	uORB::Publication<vehicle_odometry_s>			_visual_odometry_pub{ORB_ID(vehicle_visual_odometry)};
 	uORB::Publication<vehicle_rates_setpoint_s>		_rates_sp_pub{ORB_ID(vehicle_rates_setpoint)};
 	uORB::Publication<ranging_beacon_s>			_ranging_beacon_pub{ORB_ID(ranging_beacon)};
-	uORB::Publication<zebu_swarm_command_s>			_zebu_swarm_command_pub{ORB_ID(zebu_swarm_command)};
-	uORB::Publication<zebu_swarm_drone_state_s>		_zebu_swarm_drone_state_pub{ORB_ID(zebu_swarm_drone_state)};
+
+	uORB::Publication<zebu_swarm_command_s>			_zebu_swarm_command_rx_pub{ORB_ID(zebu_swarm_command_rx)};
+	uORB::Publication<zebu_swarm_drone_state_s>		_zebu_swarm_drone_state_rx_pub{ORB_ID(zebu_swarm_drone_state_rx)};
 
 #if defined(MAVLINK_MSG_ID_ESC_EEPROM)
 	uORB::Publication<esc_eeprom_write_s>			_esc_eeprom_write_pub {ORB_ID(esc_eeprom_write)};
@@ -471,6 +472,7 @@ private:
 	hrt_abstime _heartbeat_component_uart_bridge{0};
 
 	DEFINE_PARAMETERS(
+		(ParamInt<px4::params::ZSW_GCS_SYS>)      _param_zsw_gcs_sys,
 		(ParamFloat<px4::params::BAT_CRIT_THR>)     _param_bat_crit_thr,
 		(ParamFloat<px4::params::BAT_EMERGEN_THR>)  _param_bat_emergen_thr,
 		(ParamFloat<px4::params::BAT_LOW_THR>)      _param_bat_low_thr,

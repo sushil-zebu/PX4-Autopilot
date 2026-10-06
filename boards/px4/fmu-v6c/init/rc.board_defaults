@@ -9,3 +9,7 @@ param set-default BAT2_V_DIV 18.1
 
 param set-default BAT1_A_PER_V 36.367515152
 param set-default BAT2_A_PER_V 36.367515152
+
+# Publish native swarm state after power-on. Command execution is opt-in
+# via ZSW_CMD_EN; default disabled. No ROS/DDS required for this module.
+zebu_swarm start

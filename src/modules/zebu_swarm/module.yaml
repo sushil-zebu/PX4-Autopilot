@@ -1,0 +1,17 @@
+module_name: zebu_swarm
+parameters:
+  - group: Zebu Swarm
+    definitions:
+      ZSW_CMD_EN:
+        description:
+          short: Execute custom GCS commands through Commander
+        type: boolean
+        default: false
+      ZSW_RATE:
+        description:
+          short: Native swarm state publication rate
+        type: float
+        unit: Hz
+        min: 1
+        max: 20
+        default: 5.0

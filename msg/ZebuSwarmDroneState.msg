@@ -1,12 +1,13 @@
-uint64 timestamp          # time since system start (microseconds)
-uint8 drone_id            # Swarm ID: 1..N
-float32 x                 # World NED position X (north, metres)
-float32 y                 # World NED position Y (east, metres)
-float32 z                 # World NED position Z (down, metres; negative = up)
-float32 vx                # Velocity X (m/s)
-float32 vy                # Velocity Y (m/s)
-float32 vz                # Velocity Z (m/s)
-uint8 arming_state        # 1=disarmed, 2=armed
-uint8 swarm_state         # 0=idle, 1=takeoff, 2=hold, 3=surveying, 4=return, 5=land, 6=done
-uint8 num_completed_tasks # Number of valid entries in completed_task_ids (max 16)
-uint32[16] completed_task_ids  # Fixed-size array of completed task IDs
+uint64 timestamp # Local PX4 publication/receive time, microseconds since boot
+uint8 drone_id # MAVLink header system ID, NOT the radio node ID
+int32 lat # WGS84 latitude, degrees * 1e7
+int32 lon # WGS84 longitude, degrees * 1e7
+float32 alt # Fused altitude above mean sea level, metres (NOT AGL)
+float32[3] vel_ned # North, east, down velocity, m/s
+float32 eph # Horizontal position uncertainty, metres
+float32 epv # Vertical position uncertainty, metres
+uint8 arming_state # PX4 VehicleStatus arming state
+uint8 swarm_state # 0 = unknown/idle; firmware does not infer ROS mission state
+
+uint8 ORB_QUEUE_LENGTH = 16
+# TOPICS zebu_swarm_drone_state_tx zebu_swarm_drone_state_rx

@@ -128,11 +128,15 @@ publications:
     type: px4_msgs::msg::InputRc
     rate_limit: 10.
 
-  - topic: /fmu/out/zebu_swarm_drone_state
+  - topic: /fmu/out/zebu_swarm_drone_state_rx
     type: px4_msgs::msg::ZebuSwarmDroneState
 
-  - topic: /fmu/out/zebu_swarm_command
+  - topic: /fmu/out/zebu_swarm_command_rx
     type: px4_msgs::msg::ZebuSwarmCommand
+
+  # Observability only: firmware owns TX state, ROS must not publish a second source.
+  - topic: /fmu/out/zebu_swarm_drone_state_tx
+    type: px4_msgs::msg::ZebuSwarmDroneState
 
 # Create uORB::Publication
 subscriptions:
@@ -246,12 +250,6 @@ subscriptions:
 
   - topic: /fmu/in/landing_gear
     type: px4_msgs::msg::LandingGear
-
-  - topic: /fmu/in/zebu_swarm_drone_state
-    type: px4_msgs::msg::ZebuSwarmDroneState
-
-  - topic: /fmu/in/zebu_swarm_command
-    type: px4_msgs::msg::ZebuSwarmCommand
 
 # Subscriptions multiplexed to uORB multi-instances (optionally demultiplexed based on a message field)
 subscriptions_multi:

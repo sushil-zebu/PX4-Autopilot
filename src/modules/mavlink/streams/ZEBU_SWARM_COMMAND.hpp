@@ -25,7 +25,7 @@ public:
 private:
 	explicit MavlinkStreamZebuSwarmCommand(Mavlink *mavlink) : MavlinkStream(mavlink) {}
 
-	uORB::Subscription _sub{ORB_ID(zebu_swarm_command)};
+	uORB::Subscription _sub{ORB_ID(zebu_swarm_command_tx)};
 
 	bool send() override
 	{
@@ -34,7 +34,7 @@ private:
 		if (_sub.update(&cmd)) {
 			mavlink_zebu_swarm_command_t msg{};
 			msg.timestamp       = cmd.timestamp;
-			msg.source_drone_id = cmd.source_drone_id;
+			msg.cmd_seq         = cmd.cmd_seq;
 			msg.target_drone_id = cmd.target_drone_id;
 			msg.command         = cmd.command;
 			msg.param1          = cmd.param1;

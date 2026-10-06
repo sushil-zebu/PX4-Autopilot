@@ -49,6 +49,16 @@ serial_config:
       supports_networking: true
 
 parameters:
+    - group: Zebu Swarm
+      definitions:
+        ZSW_GCS_SYS:
+            description:
+                short: Allowed custom swarm command sender system ID
+                long: MAVLink header system ID, not radio node ID. This is not authentication.
+            type: int32
+            min: 1
+            max: 255
+            default: 255
     - group: MAVLink
       definitions:
         MAV_${i}_MODE:

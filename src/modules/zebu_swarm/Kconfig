@@ -1,0 +1,6 @@
+menuconfig MODULES_ZEBU_SWARM
+	bool "zebu_swarm"
+	default n
+	---help---
+		Safe Zebu custom MAVLink/uORB data-path test module.
+

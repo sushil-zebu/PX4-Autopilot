@@ -50,6 +50,7 @@ add_custom_command(
 		git_mavlink_v2
 		${MAVLINK_GIT_DIR}/pymavlink/tools/mavgen.py
 		${MAVLINK_GIT_DIR}/message_definitions/v1.0/${MAVLINK_DIALECT_UAVIONIX}.xml
+		${MAVLINK_GIT_DIR}/message_definitions/v1.0/common.xml
 
 	COMMENT "Generating Mavlink ${MAVLINK_DIALECT_UAVIONIX}: ${MAVLINK_GIT_DIR_RELATIVE}/message_definitions/v1.0/${MAVLINK_DIALECT_UAVIONIX}.xml"
 )
@@ -69,6 +70,7 @@ add_custom_command(
 		${MAVLINK_GIT_DIR}/pymavlink/tools/mavgen.py
 		${MAVLINK_GIT_DIR}/message_definitions/v1.0/${CONFIG_MAVLINK_DIALECT}.xml
 		${BOARD_DEFCONFIG}
+		${MAVLINK_GIT_DIR}/message_definitions/v1.0/common.xml
 
 		# generate after uAvionix
 		mavlink_c_generate_uavionix

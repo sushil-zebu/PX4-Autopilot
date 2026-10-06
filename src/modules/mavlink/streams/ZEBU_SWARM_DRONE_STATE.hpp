@@ -2,6 +2,7 @@
 #define ZEBU_SWARM_DRONE_STATE_HPP
 
 #include <uORB/topics/zebu_swarm_drone_state.h>
+#include <drivers/drv_hrt.h>
 
 class MavlinkStreamZebuSwarmDroneState : public MavlinkStream
 {
@@ -25,28 +26,32 @@ public:
 private:
 	explicit MavlinkStreamZebuSwarmDroneState(Mavlink *mavlink) : MavlinkStream(mavlink) {}
 
-	uORB::Subscription _sub{ORB_ID(zebu_swarm_drone_state)};
+	uORB::Subscription _sub{ORB_ID(zebu_swarm_drone_state_tx)};
 
 	bool send() override
 	{
 		zebu_swarm_drone_state_s state;
 
 		if (_sub.update(&state)) {
+			// RX needs a queue for multiple peers, but TX must send the newest state.
+			// Drain a bounded backlog instead of replaying old positions on a slow link.
+			for (unsigned i = 1; i < zebu_swarm_drone_state_s::ORB_QUEUE_LENGTH && _sub.updated(); ++i) {
+				_sub.update(&state);
+			}
+			const auto now = hrt_absolute_time();
+			if (state.timestamp == 0 || state.timestamp > now || now - state.timestamp > 1000000) { return false; }
+
 			mavlink_zebu_swarm_drone_state_t msg{};
 			msg.timestamp           = state.timestamp;
-			msg.drone_id            = state.drone_id;
-			msg.x                   = state.x;
-			msg.y                   = state.y;
-			msg.z                   = state.z;
-			msg.vx                  = state.vx;
-			msg.vy                  = state.vy;
-			msg.vz                  = state.vz;
+			msg.lat                 = state.lat;
+			msg.lon                 = state.lon;
+			msg.alt                 = state.alt;
+			msg.eph                 = state.eph;
+			msg.epv                 = state.epv;
 			msg.arming_state        = state.arming_state;
 			msg.swarm_state         = state.swarm_state;
-			msg.num_completed_tasks = state.num_completed_tasks;
-
-			for (int i = 0; i < 16; i++) {
-				msg.completed_task_ids[i] = state.completed_task_ids[i];
+			for (int i = 0; i < 3; i++) {
+				msg.vel_ned[i] = state.vel_ned[i];
 			}
 
 			mavlink_msg_zebu_swarm_drone_state_send_struct(_mavlink->get_channel(), &msg);

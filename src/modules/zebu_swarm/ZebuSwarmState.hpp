@@ -1,5 +1,6 @@
 #pragma once
 #include "ZebuSwarmCommand.hpp"
+#include "ZebuSwarmMission.hpp"
 #include <px4_platform_common/module.h>
 #include <px4_platform_common/module_params.h>
 #include <px4_platform_common/px4_work_queue/ScheduledWorkItem.hpp>
@@ -33,12 +34,19 @@ private:
 	vehicle_local_position_s _local{};
 	vehicle_status_s _status{};
 	ZebuSwarmCommand _command;
+	ZebuSwarmMission _mission;
 	uint64_t _last_publish{0};
 	uint32_t _published{0};
 	bool _position_valid{false};
 	DEFINE_PARAMETERS(
 		(ParamInt<px4::params::MAV_SYS_ID>) _system_id,
 		(ParamInt<px4::params::ZSW_CMD_EN>) _command_enable,
-		(ParamFloat<px4::params::ZSW_RATE>) _rate
+		(ParamFloat<px4::params::ZSW_RATE>) _rate,
+		(ParamInt<px4::params::ZSW_MIS_EN>) _mission_enable,
+		(ParamInt<px4::params::MAV_FWDEXTSP>) _external_setpoints,
+		(ParamInt<px4::params::ZSW_FIRST_SYS>) _first_system,
+		(ParamInt<px4::params::ZSW_FLEET_SIZE>) _fleet_size,
+		(ParamInt<px4::params::ZSW_RANGE>) _range,
+		(ParamFloat<px4::params::ZSW_MAX_AGL>) _max_agl
 	)
 };

@@ -59,6 +59,8 @@ void ZebuSwarmState::Run()
 	_status_sub.update(&_status);
 	const uint64_t now = hrt_absolute_time();
 	_command.update(now, _system_id.get(), _command_enable.get(), _status);
+	const ZebuSwarmMission::Config config{_first_system.get(), _fleet_size.get(), _range.get(), _max_agl.get()};
+	_mission.update(now, _mission_enable.get() && !_external_setpoints.get(), config, _global, _local, _status);
 	const float rate = fmaxf(1.f, fminf(20.f, _rate.get()));
 	if (now - _last_publish >= static_cast<uint64_t>(1000000.f / rate)) {
 		publish_state(now);
@@ -73,8 +75,8 @@ void ZebuSwarmState::publish_state(uint64_t now)
 	state.drone_id = _system_id.get();
 	state.arming_state = CommandGate::fresh(_status.timestamp, now, 2000000) ? _status.arming_state : 0;
 
-	state.swarm_state = 0;
-    
+	_mission.report(state);
+
 	_position_valid = CommandGate::fresh(_global.timestamp, now, 1000000) &&
 		CommandGate::fresh(_local.timestamp, now, 1000000) &&
 		_global.lat_lon_valid && _global.alt_valid && _local.v_xy_valid && _local.v_z_valid &&
@@ -117,6 +119,10 @@ int ZebuSwarmState::print_status()
 		 (unsigned)_published, _position_valid ? "valid" : "invalid/no fix",
 		 _command_enable.get() ? "enabled" : "disabled");
 	_command.print_status();
+	_mission.print_status();
+	if (_mission_enable.get() && _external_setpoints.get()) {
+		PX4_WARN("Mission blocked by MAV_FWDEXTSP");
+	}
 	return 0;
 }
 
@@ -125,7 +131,7 @@ int ZebuSwarmState::custom_command(int argc, char *argv[]) { return print_usage(
 int ZebuSwarmState::print_usage(const char *reason)
 {
 	if (reason) { PX4_WARN("%s", reason); }
-	PRINT_MODULE_DESCRIPTION("Native global swarm state and opt-in GCS commands. No mission control.");
+	PRINT_MODULE_DESCRIPTION("Native swarm telemetry and opt-in onboard GoTo missions.");
 	PRINT_MODULE_USAGE_NAME("zebu_swarm", "system");
 	PRINT_MODULE_USAGE_COMMAND("start");
 	PRINT_MODULE_USAGE_DEFAULT_COMMANDS();

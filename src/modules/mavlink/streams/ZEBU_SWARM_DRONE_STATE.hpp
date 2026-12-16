@@ -49,7 +49,12 @@ private:
 			msg.eph                 = state.eph;
 			msg.epv                 = state.epv;
 			msg.arming_state        = state.arming_state;
-			msg.swarm_state         = state.swarm_state;
+			msg.swarm_mission_state = state.swarm_mission_state;
+			msg.mission_id          = state.mission_id;
+			msg.mission_signature   = state.mission_signature;
+			msg.formation_signature = state.formation_signature;
+			msg.launch_lat          = state.launch_lat;
+			msg.launch_lon          = state.launch_lon;
 			for (int i = 0; i < 3; i++) {
 				msg.vel_ned[i] = state.vel_ned[i];
 			}

@@ -53,7 +53,7 @@ parameters:
       definitions:
         ZSW_GCS_SYS:
             description:
-                short: Allowed custom swarm command sender system ID
+                short: Allowed custom swarm command and goal sender system ID
                 long: MAVLink header system ID, not radio node ID. This is not authentication.
             type: int32
             min: 1
@@ -84,6 +84,7 @@ parameters:
                 11: Onboard Low Bandwidth
                 12: uAvionix
                 13: Low Bandwidth
+                15: SwarmState
             reboot_required: true
             num_instances: *max_num_config_instances
             default: [0, 2, 0]

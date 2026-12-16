@@ -1640,6 +1640,8 @@ Mavlink::configure_streams_to_default(const char *configure_single_stream)
 		configure_stream_local("EFI_STATUS", 2.0f);
 		configure_stream_local("ESC_INFO", 1.0f);
 		configure_stream_local("ESC_STATUS", 1.0f);
+		configure_stream_local("ZEBU_SWARM_DRONE_STATE", 20.0f);
+		configure_stream_local("ZEBU_SWARM_COMMAND", 20.0f);
 #if defined(MAVLINK_MSG_ID_ESC_EEPROM)
 		configure_stream_local("ESC_EEPROM", unlimited_rate);
 #endif
@@ -1682,8 +1684,7 @@ Mavlink::configure_streams_to_default(const char *configure_single_stream)
 		configure_stream_local("VFR_HUD", 4.0f);
 		configure_stream_local("VIBRATION", 0.1f);
 		configure_stream_local("WIND_COV", 0.5f);
-		configure_stream_local("ZEBU_SWARM_DRONE_STATE", 20.0f);
-		configure_stream_local("ZEBU_SWARM_COMMAND", 20.0f);
+		
 
 #if !defined(CONSTRAINED_FLASH)
 		configure_stream_local("DEBUG", 1.0f);
@@ -1700,7 +1701,8 @@ Mavlink::configure_streams_to_default(const char *configure_single_stream)
 #endif // !CONSTRAINED_FLASH
 
 		break;
-
+		
+	
 	case MAVLINK_MODE_ONBOARD:
 		// Note: streams requiring low latency come first
 		configure_stream_local("TIMESYNC", 10.0f);
@@ -2136,6 +2138,13 @@ Mavlink::configure_streams_to_default(const char *configure_single_stream)
 		configure_stream_local("NAMED_VALUE_FLOAT", 1.0f);
 #endif // !CONSTRAINED_FLASH
 		break;
+	case MAVLINK_MODE_ZEBU_SWARM:
+
+    configure_stream_local("ZEBU_SWARM_DRONE_STATE", 20.0f);
+    configure_stream_local("ZEBU_SWARM_COMMAND", 20.0f);
+    configure_stream_local("HEARTBEAT", 1.0f);
+
+    break;
 
 	default:
 		ret = -1;
@@ -2390,6 +2399,9 @@ Mavlink::task_main(int argc, char *argv[])
 
 					} else if (strcmp(myoptarg, "distance_sensor") == 0) {
 						_mode = MAVLINK_MODE_DISTANCE_SENSOR;
+
+					} else if (strcmp(myoptarg, "drone_state") == 0) {
+						_mode = MAVLINK_MODE_ZEBU_SWARM;					
 
 					} else {
 						PX4_ERR("invalid mode");

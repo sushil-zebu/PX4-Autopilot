@@ -121,6 +121,7 @@
 #include <uORB/topics/ranging_beacon.h>
 #include <uORB/topics/zebu_swarm_drone_state.h>
 #include <uORB/topics/zebu_swarm_command.h>
+#include <uORB/topics/zebu_swarm_goal.h>
 
 #if !defined(CONSTRAINED_FLASH)
 # include <uORB/topics/debug_array.h>
@@ -230,6 +231,7 @@ private:
 	void handle_message_utm_global_position(mavlink_message_t *msg);
 	void handle_message_zebu_swarm_drone_state(mavlink_message_t *msg);
 	void handle_message_zebu_swarm_command(mavlink_message_t *msg);
+	void handle_message_zebu_swarm_goal(mavlink_message_t *msg);
 
 #if defined(MAVLINK_MSG_ID_SET_VELOCITY_LIMITS) // For now only defined if development.xml is used
 	void handle_message_set_velocity_limits(mavlink_message_t *msg);
@@ -381,6 +383,7 @@ private:
 
 	uORB::Publication<zebu_swarm_command_s>			_zebu_swarm_command_rx_pub{ORB_ID(zebu_swarm_command_rx)};
 	uORB::Publication<zebu_swarm_drone_state_s>		_zebu_swarm_drone_state_rx_pub{ORB_ID(zebu_swarm_drone_state_rx)};
+	uORB::Publication<zebu_swarm_goal_s>			_zebu_swarm_goal_rx_pub{ORB_ID(zebu_swarm_goal_rx)};
 
 #if defined(MAVLINK_MSG_ID_ESC_EEPROM)
 	uORB::Publication<esc_eeprom_write_s>			_esc_eeprom_write_pub {ORB_ID(esc_eeprom_write)};

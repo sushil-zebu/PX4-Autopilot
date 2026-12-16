@@ -134,7 +134,6 @@ publications:
   - topic: /fmu/out/zebu_swarm_command_rx
     type: px4_msgs::msg::ZebuSwarmCommand
 
-  # Observability only: firmware owns TX state, ROS must not publish a second source.
   - topic: /fmu/out/zebu_swarm_drone_state_tx
     type: px4_msgs::msg::ZebuSwarmDroneState
 
@@ -250,6 +249,15 @@ subscriptions:
 
   - topic: /fmu/in/landing_gear
     type: px4_msgs::msg::LandingGear
+
+  # - topic: /fmu/in/zebu_swarm_drone_state_rx
+  #   type: px4_msgs::msg::ZebuSwarmDroneState
+
+  # - topic: /fmu/initial/zebu_swarm_command_rx
+  #   type: px4_msgs::msg::ZebuSwarmCommand
+
+  # - topic: /fmu/in/zebu_swarm_drone_state_tx
+  #   type: px4_msgs::msg::ZebuSwarmDroneState
 
 # Subscriptions multiplexed to uORB multi-instances (optionally demultiplexed based on a message field)
 subscriptions_multi:

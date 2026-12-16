@@ -251,6 +251,7 @@ set(msg_files
 	YawEstimatorStatus.msg
 	ZebuSwarmCommand.msg
 	ZebuSwarmDroneState.msg
+	ZebuSwarmGoal.msg
 	versioned/ActuatorMotors.msg
 	versioned/ActuatorServos.msg
 	versioned/AirspeedValidated.msg

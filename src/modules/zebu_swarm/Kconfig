@@ -1,6 +1,7 @@
 menuconfig MODULES_ZEBU_SWARM
 	bool "zebu_swarm"
+	depends on MODULES_MAVLINK
 	default n
 	---help---
-		Safe Zebu custom MAVLink/uORB data-path test module.
+		Zebu swarm telemetry and onboard multicopter mission execution.
 

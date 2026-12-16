@@ -41,6 +41,9 @@ px4_add_module(
 		ZebuSwarmState.hpp
 		ZebuSwarmCommand.cpp
 		ZebuSwarmCommand.hpp
+		ZebuSwarmMission.cpp
+		ZebuSwarmMission.hpp
 	DEPENDS
+		geo
 		px4_work_queue
 )

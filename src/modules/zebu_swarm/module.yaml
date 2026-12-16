@@ -2,6 +2,42 @@ module_name: zebu_swarm
 parameters:
   - group: Zebu Swarm
     definitions:
+      ZSW_MIS_EN:
+        description:
+          short: Enable onboard swarm mission execution from a
+           goal
+        type: boolean
+        default: false
+      ZSW_FLEET_SIZE:
+        description:
+          short: Number of aircraft in the contiguous swarm roster
+        type: int32
+        default: 2
+        min: 1
+        max: 4
+      ZSW_FIRST_SYS:
+        description:
+          short: First MAV_SYS_ID in the swarm roster
+        type: int32
+        default: 2
+        min: 1
+        max: 254
+      ZSW_RANGE:
+        description:
+          short: Maximum distance from launch to the swarm goal
+        type: int32
+        unit: m
+        default: 100
+        min: 5
+        max: 500
+      ZSW_MAX_AGL:
+        description:
+          short: Maximum accepted swarm goal height above launch
+        type: float
+        unit: m
+        default: 15.0
+        min: 2
+        max: 120
       ZSW_CMD_EN:
         description:
           short: Execute custom GCS commands through Commander

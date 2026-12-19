@@ -17,24 +17,46 @@ import time
 
 REPO = Path(__file__).resolve().parents[2]
 DIALECT = REPO / 'src/modules/mavlink/mavlink'
-INSTANCE_IDS = (1, 2, 3)
+DEFAULT_XML = DIALECT / 'message_definitions/v1.0/common.xml'
+INSTANCE_IDS = (1, 2)
 METRES_PER_DEGREE = 111195.0
 PHASES = ('idle', 'ready', 'takeoff', 'staged', 'transit', 'hold', 'return', 'landing', 'complete', 'aborted', 'released')
 TERMINAL = {'complete', 'aborted', 'released'}
 
 
-def load_dialect(out):
+def load_dialect(out, xml_path=DEFAULT_XML):
+    xml_path = xml_path.expanduser().resolve()
+    if not xml_path.is_file():
+        raise FileNotFoundError(f'MAVLink XML not found: {xml_path}')
+    mavgen = xml_path.parents[2] / 'pymavlink/tools/mavgen.py'
+    if not mavgen.is_file():
+        raise FileNotFoundError(f'mavgen.py not found: {mavgen}')
     output = out / 'zebu_dialect.py'
-    subprocess.run([sys.executable, str(DIALECT / 'pymavlink/tools/mavgen.py'), '--lang', 'Python3',
+    subprocess.run([sys.executable, str(mavgen), '--lang', 'Python3',
                     '--wire-protocol', '2.0', '--output', str(output),
-                    str(DIALECT / 'message_definitions/v1.0/common.xml')], check=True, stdout=subprocess.DEVNULL)
+                    str(xml_path)], check=True, stdout=subprocess.DEVNULL)
     spec = importlib.util.spec_from_file_location('zebu_dialect', output)
+    if spec is None or spec.loader is None:
+        raise ImportError('Could not load generated MAVLink dialect')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if not all(hasattr(module.MAVLink, name) for name in
+               ('zebu_swarm_command_encode', 'zebu_swarm_peer_state_encode')):
+        raise ImportError('Dialect must define ZEBU_SWARM_COMMAND and ZEBU_SWARM_PEER_STATE')
     return module
 
 
-def read_states(links, dialect, decoders, systems):
+def command_packet(tx, mission_id, target_system, lat, lon, height):
+    packet = tx.zebu_swarm_command_encode(
+        target_system=target_system, time_utc_usec=0, mission_id=mission_id,
+        target_lat=round(lat * 1e7), target_lon=round(lon * 1e7),
+        target_height=round(height * 1000), param1=0.0, param2=0.0).pack(tx)
+    # pack() does not advance the sequence as MAVLink.send() would.
+    tx.seq = (tx.seq + 1) % 256
+    return packet
+
+
+def read_states(links, dialect, decoders, systems, disarmed):
     ready, _, _ = select.select(links, [], [], 0.2)
     for link in ready:
         packet, address = link.recvfrom(65535)
@@ -43,8 +65,18 @@ def read_states(links, dialect, decoders, systems):
             decoder = decoders[address] = dialect.MAVLink(None)
             decoder.robust_parsing = True
         for msg in decoder.parse_buffer(packet) or []:
-            if (msg.get_type() == 'ZEBU_SWARM_DRONE_STATE' and msg.get_srcSystem() in systems
-                    and all(math.isfinite(value) for value in (msg.alt, msg.eph, *msg.vel_ned))):
+            system = msg.get_srcSystem()
+            if system not in systems:
+                continue
+            if (msg.get_type() == 'HEARTBEAT' and msg.autopilot == dialect.MAV_AUTOPILOT_PX4
+                    and msg.get_srcComponent() == dialect.MAV_COMP_ID_AUTOPILOT1):
+                if msg.base_mode & dialect.MAV_MODE_FLAG_SAFETY_ARMED:
+                    disarmed.pop(system, None)
+                else:
+                    disarmed[system] = time.monotonic()
+            elif (msg.get_type() == 'ZEBU_SWARM_PEER_STATE' and msg.timestamp > 0
+                  and 0 <= msg.eph and 0 <= msg.epv
+                  and all(math.isfinite(value) for value in (msg.epv, msg.eph, *msg.vel_ned))):
                 yield msg
 
 
@@ -54,7 +86,7 @@ def xy(lat, lon, ref_lat, ref_lon):
     return east, north
 
 
-def write_plot(path, tracks, separations, goals, ref, plt):
+def write_plot(path, tracks, separations, goals, reference, plt):
     fig, (map_ax, height_ax, distance_ax) = plt.subplots(1, 3, figsize=(15, 5), constrained_layout=True)
     for system, track in tracks.items():
         if not track:
@@ -65,10 +97,10 @@ def write_plot(path, tracks, separations, goals, ref, plt):
         map_ax.scatter(east[0], north[0], color=map_ax.lines[-1].get_color(), s=18)
         height_ax.plot(t, above_launch, label=label)
     for system, (lat, lon, height) in goals.items():
-        east, north = xy(lat, lon, *ref)
-        map_ax.scatter(east, north, marker='*', s=130, label=f'Goal SYS {system}')
-        height_ax.axhline(height, linestyle='--', label=f'Requested height SYS {system}')
-    map_ax.set(title='Ground tracks', xlabel='East of mean goal (m)', ylabel='North of mean goal (m)', aspect='equal')
+        label = f'SYS {system} goal' if system else 'Formation center'
+        map_ax.scatter(*xy(lat, lon, *reference), marker='*', s=130, label=label)
+        height_ax.axhline(height, linestyle='--', label=label)
+    map_ax.set(title='Ground tracks', xlabel='East of reference (m)', ylabel='North of reference (m)', aspect='equal')
     height_ax.set(title='Estimated height', xlabel='Time after send (s)', ylabel='Height above launch (m)')
     for pair, values in separations.items():
         if values:
@@ -83,6 +115,32 @@ def write_plot(path, tracks, separations, goals, ref, plt):
     plt.close(fig)
 
 
+def mission_goals(args, systems):
+    shared = (args.lat, args.lon, args.alt)
+    if args.goal:
+        if any(value is not None for value in shared):
+            raise ValueError('Use either --goal per system or --lat --lon --alt for the formation center')
+        goals = {}
+        for raw_id, lat, lon, alt in args.goal:
+            system = int(raw_id)
+            if (system != 0 and system not in systems) or system in goals:
+                raise ValueError(f'Unexpected or duplicate SYS ID {system}')
+            goals[system] = (float(lat), float(lon), float(alt))
+        if 0 in goals and len(goals) != 1:
+            raise ValueError('SYS 0 (formation center) cannot be combined with individual goals')
+        if 0 not in goals and set(goals) != set(systems):
+            raise ValueError(f'Provide one --goal SYS LAT LON ALT for each of {systems}')
+    else:
+        if None in shared:
+            raise ValueError('Supply --lat --lon --alt for the shared center or --goal for each aircraft')
+        goals = {0: shared}
+
+    for lat, lon, alt in goals.values():
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180 and 2 <= alt <= 120):
+            raise ValueError('Expected valid latitude and longitude and height of 2–120 m above launch')
+    return goals
+
+
 def send(args):
     import matplotlib
     matplotlib.use('Agg')
@@ -91,22 +149,13 @@ def send(args):
     if not 1 <= args.mission_id <= 0xffffffff or not math.isfinite(args.duration) or args.duration <= 0:
         raise ValueError('Expected a nonzero uint32 mission ID and a positive recording duration')
     instances = tuple(args.instances)
-    if len(instances) > 4 or len(set(instances)) != len(instances) or any(not 0 <= i <= 253 for i in instances):
-        raise ValueError('Provide one to four distinct PX4 instance numbers from 0 to 253')
+    if (not 1 <= len(instances) <= 4 or len(set(instances)) != len(instances)
+            or any(not 0 <= i <= 253 for i in instances)
+            or sorted(instances) != list(range(min(instances), min(instances) + len(instances)))):
+        raise ValueError('Provide one to four contiguous PX4 instance numbers from 0 to 253, matching the firmware roster')
     systems = tuple(i + 1 for i in instances)
-    # One goal per drone: --goal SYS LAT LON ALT (repeatable); --lat/--lon/--alt fill any drone without one.
-    default = (args.lat, args.lon, args.alt) if None not in (args.lat, args.lon, args.alt) else None
-    goals = {system: default for system in systems if default}
-    for system, lat, lon, alt in args.goal or ():
-        if int(system) not in systems:
-            raise ValueError(f'--goal SYS {system:g} is not one of the selected SYS IDs {systems}')
-        goals[int(system)] = (lat, lon, alt)
-    if set(goals) != set(systems):
-        raise ValueError(f'Give --lat/--lon/--alt for all, or --goal SYS LAT LON ALT for each of {systems}')
-    for system, (lat, lon, alt) in goals.items():
-        if not (-90 <= lat <= 90 and -180 <= lon <= 180 and 2 <= alt <= 120):
-            raise ValueError(f'SYS {system}: expected valid latitude and longitude and a height in the firmware range of 2–120 m')
-    ref = (sum(g[0] for g in goals.values()) / len(goals), sum(g[1] for g in goals.values()) / len(goals))
+    goals = mission_goals(args, systems)
+    reference = (sum(g[0] for g in goals.values()) / len(goals), sum(g[1] for g in goals.values()) / len(goals))
     # Match px4-rc.mavlink. PX4 shares its remote port 14549 for instances >= 9.
     receive_ports = {i: 14540 + min(i, 9) for i in instances}
 
@@ -115,6 +164,7 @@ def send(args):
     dialect = load_dialect(out)
     tx = dialect.MAVLink(None, srcSystem=255, srcComponent=190)
     decoders = {}
+    disarmed = {}
     tracks = {system: [] for system in systems}
     separations = {pair: [] for pair in itertools.combinations(systems, 2)}
     phases = {}
@@ -133,18 +183,24 @@ def send(args):
                 raise OSError(f'Cannot listen on SITL Offboard UDP port {port}: {error}') from error
             links[port] = link
         deadline = time.monotonic() + 15
-        while time.monotonic() < deadline and len(initial) < len(systems):
-            for msg in read_states(links.values(), dialect, decoders, systems):
-                if msg.arming_state == 1 and msg.eph <= 1:
-                    initial[msg.get_srcSystem()] = msg.alt
+        seen = {}
+        while time.monotonic() < deadline:
+            for msg in read_states(links.values(), dialect, decoders, systems, disarmed):
+                system = msg.get_srcSystem()
+                if msg.eph <= 1:
+                    seen[system] = time.monotonic(), msg.alt / 1000.0
+                else:
+                    seen.pop(system, None)
+            now = time.monotonic()
+            initial = {system: alt for system, (stamp, alt) in seen.items()
+                       if now - stamp < 2 and system in disarmed and now - disarmed[system] < 2}
+            if len(initial) == len(systems):
+                break
         if len(initial) != len(systems):
             missing = set(systems) - initial.keys()
             raise ValueError(f'No valid disarmed Zebu state from MAV_SYS_IDs {sorted(missing)}. '
-                             'Check that zebu_swarm is running and that its state stream is enabled on the Offboard link.')
+                             'Check the PX4 heartbeat and ZEBU_SWARM_PEER_STATE streams on the Offboard link.')
 
-        packets = {system: tx.zebu_swarm_goal_encode(args.mission_id, round(lat * 1e7), round(lon * 1e7), alt,
-                                                    dialect.ZEBU_SWARM_MISSION_TYPE_GOTO).pack(tx)
-                   for system, (lat, lon, alt) in goals.items()}
         with (out / 'telemetry.csv').open('w', newline='') as stream, (out / 'separation.csv').open('w', newline='') as distances:
             telemetry = csv.writer(stream)
             telemetry.writerow(('time_s', 'sysid', 'mission_id', 'phase', 'lat_deg', 'lon_deg', 'alt_amsl_m',
@@ -153,23 +209,25 @@ def send(args):
             distance_log.writerow(('time_s', 'sysid_a', 'sysid_b', 'horizontal_m'))
             start = time.monotonic()
             for instance in instances:
-                links[receive_ports[instance]].sendto(packets[instance + 1], ('127.0.0.1', 14580 + instance))
+                target = 0 if 0 in goals else instance + 1
+                lat, lon, height = goals[target]
+                packet = command_packet(tx, args.mission_id, target, lat, lon, height)
+                links[receive_ports[instance]].sendto(packet, ('127.0.0.1', 14580 + instance))
             print(f'Sent mission {args.mission_id} to SYS IDs {systems}', flush=True)
-            for system, (lat, lon, alt) in goals.items():
-                print(f'  SYS {system}: lat {lat:.7f} lon {lon:.7f} height {alt:g} m', flush=True)
 
             try:
                 while time.monotonic() - start < args.duration:
-                    for msg in read_states(links.values(), dialect, decoders, systems):
+                    for msg in read_states(links.values(), dialect, decoders, systems, disarmed):
                         system = msg.get_srcSystem()
                         t = time.monotonic() - start
                         lat, lon = msg.lat * 1e-7, msg.lon * 1e-7
-                        east, north = xy(lat, lon, *ref)
-                        phase = PHASES[msg.swarm_mission_state] if msg.swarm_mission_state < len(PHASES) else 'unknown'
-                        above_launch = msg.alt - initial[system]
+                        east, north = xy(lat, lon, *reference)
+                        phase = PHASES[msg.mission_state] if msg.mission_state < len(PHASES) else 'unknown'
+                        alt_amsl = msg.alt / 1000.0
+                        above_launch = alt_amsl - initial[system]
                         tracks[system].append((t, east, north, above_launch))
                         latest[system] = t, east, north
-                        telemetry.writerow((t, system, msg.mission_id, phase, lat, lon, msg.alt, above_launch,
+                        telemetry.writerow((t, system, msg.mission_id, phase, lat, lon, alt_amsl, above_launch,
                                             *msg.vel_ned, msg.eph))
                         if msg.mission_id == args.mission_id and phases.get(system) != phase:
                             phases[system] = phase
@@ -187,7 +245,7 @@ def send(args):
             except KeyboardInterrupt:
                 print('Recording stopped by operator', flush=True)
 
-    write_plot(out / 'flight.png', tracks, separations, goals, ref, plt)
+    write_plot(out / 'flight.png', tracks, separations, goals, reference, plt)
     print(f'Final phases: {phases}. Plot and CSV files: {out}', flush=True)
     good_end = 'complete' in phases.values() and all(phases.get(system) in ('complete', 'released') for system in systems)
     return 0 if good_end else 1
@@ -196,18 +254,18 @@ def send(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest='action', required=True)
-    goal = subcommands.add_parser('send', help='Upload one goal and record telemetry and separation')
-    goal.add_argument('--lat', type=float, help='Goal latitude for every drone without its own --goal')
-    goal.add_argument('--lon', type=float, help='Goal longitude for every drone without its own --goal')
-    goal.add_argument('--alt', type=float, help='Height above launch in metres for every drone without its own --goal')
-    goal.add_argument('--goal', type=float, nargs=4, action='append', metavar=('SYS', 'LAT', 'LON', 'ALT'),
-                      help='Individual goal for one MAV_SYS_ID; repeat for each drone')
+    goal = subcommands.add_parser('send', help='Send a formation center or individual goals and record telemetry')
+    goal.add_argument('--goal', nargs=4, action='append', metavar=('SYS', 'LAT', 'LON', 'ALT'),
+                      help='Repeat for each aircraft for individual destinations')
+    goal.add_argument('--lat', type=float, help='Formation center latitude')
+    goal.add_argument('--lon', type=float, help='Formation center longitude')
+    goal.add_argument('--alt', type=float, help='Height above launch in metres')
     goal.add_argument('--mission-id', type=int, default=int(time.time()))
-    goal.add_argument('--duration', type=float, default=120)
+    goal.add_argument('--duration', type=float, default=300, help='Maximum recording time in seconds (default: 300)')
     goal.add_argument('--output', type=Path, help='New directory for logs and figure')
     goal.add_argument('--session', type=Path, default=REPO / 'build/zebu_swarm')
     goal.add_argument('--instances', type=int, nargs='+', default=INSTANCE_IDS, metavar='N',
-                      help='PX4 -i instance numbers. Default: 1 2 3')
+                      help='PX4 -i instance numbers, matching the firmware roster. Default: 1 2')
     args = parser.parse_args()
     try:
         return send(args)

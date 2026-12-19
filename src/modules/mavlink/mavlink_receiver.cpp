@@ -61,6 +61,7 @@
 #include "mavlink_command_params.hpp"
 #include "mavlink_main.h"
 #include "mavlink_receiver.h"
+#include <cmath>
 
 #ifdef CONFIG_DRIVERS_SERIALPASSTHROUGH
 #include <drivers/serialpassthrough/serialpassthrough.hpp>
@@ -296,14 +297,11 @@ MavlinkReceiver::handle_message(mavlink_message_t *msg)
 	case MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM:
 		handle_message_open_drone_id_system(msg);
 		break;
-	case MAVLINK_MSG_ID_ZEBU_SWARM_DRONE_STATE:
-		handle_message_zebu_swarm_drone_state(msg);
+	case MAVLINK_MSG_ID_ZEBU_SWARM_PEER_STATE:
+		handle_message_zebu_swarm_peer_state(msg);
 		break;
 	case MAVLINK_MSG_ID_ZEBU_SWARM_COMMAND:
 		handle_message_zebu_swarm_command(msg);
-		break;
-	case MAVLINK_MSG_ID_ZEBU_SWARM_GOAL:
-		handle_message_zebu_swarm_goal(msg);
 		break;
 
 #if defined(MAVLINK_MSG_ID_RANGING_BEACON)
@@ -4084,89 +4082,69 @@ void MavlinkReceiver::update_message_statistics(const mavlink_message_t &message
 #endif // !CONSTRAINED_FLASH
 }
 
-void MavlinkReceiver::handle_message_zebu_swarm_drone_state(mavlink_message_t *msg)
+void MavlinkReceiver::handle_message_zebu_swarm_peer_state(mavlink_message_t *msg)
 {
-	if (msg->sysid == 0 || msg->sysid == _mavlink.get_system_id()) { return; }
-
-	mavlink_zebu_swarm_drone_state_t mavlink_state;
-	mavlink_msg_zebu_swarm_drone_state_decode(msg, &mavlink_state);
-
-	zebu_swarm_drone_state_s uorb_state{};
-	memset(&uorb_state, 0, sizeof(uorb_state));
-
-	uorb_state.timestamp            = hrt_absolute_time();
-	uorb_state.source_timestamp     = mavlink_state.timestamp;
-	uorb_state.mission_id           = mavlink_state.mission_id;
-	uorb_state.mission_signature    = mavlink_state.mission_signature;
-	uorb_state.formation_signature  = mavlink_state.formation_signature;
-	uorb_state.launch_lat           = mavlink_state.launch_lat;
-	uorb_state.launch_lon           = mavlink_state.launch_lon;
-	uorb_state.drone_id             = msg->sysid;
-	uorb_state.lat                  = mavlink_state.lat;
-	uorb_state.lon                  = mavlink_state.lon;
-	uorb_state.alt                  = mavlink_state.alt;
-	uorb_state.eph                  = mavlink_state.eph;
-	uorb_state.epv                  = mavlink_state.epv;
-	uorb_state.arming_state         = mavlink_state.arming_state;
-	uorb_state.swarm_mission_state  = mavlink_state.swarm_mission_state;
-	for (int i = 0; i < 3; i++) {
-		uorb_state.vel_ned[i] = mavlink_state.vel_ned[i];
+	if (msg->sysid == 0 || msg->sysid == _mavlink.get_system_id()) {
+		return;
 	}
-	if (uorb_state.lat < -900000000 || uorb_state.lat > 900000000 ||
-	    uorb_state.lon < -1800000000 || uorb_state.lon > 1800000000 ||
-	    !PX4_ISFINITE(uorb_state.alt) || !PX4_ISFINITE(uorb_state.eph) ||
-	    !PX4_ISFINITE(uorb_state.epv) || uorb_state.eph < 0.f || uorb_state.epv < 0.f ||
-	    !PX4_ISFINITE(uorb_state.vel_ned[0]) || !PX4_ISFINITE(uorb_state.vel_ned[1]) ||
-	    !PX4_ISFINITE(uorb_state.vel_ned[2])) { return; }
 
-	_zebu_swarm_drone_state_rx_pub.publish(uorb_state);
+	mavlink_zebu_swarm_peer_state_t peer{};
+	mavlink_msg_zebu_swarm_peer_state_decode(msg, &peer);
+
+	if (peer.timestamp == 0 || peer.lat < -900000000 || peer.lat > 900000000
+	    || peer.lon < -1800000000 || peer.lon > 1800000000
+	    || !PX4_ISFINITE(peer.eph) || !PX4_ISFINITE(peer.epv) || peer.eph < 0.f || peer.epv < 0.f
+	    || !PX4_ISFINITE(peer.vel_ned[0]) || !PX4_ISFINITE(peer.vel_ned[1]) || !PX4_ISFINITE(peer.vel_ned[2])) {
+		return;
+	}
+
+	zebu_swarm_peer_state_s state{};
+	state.timestamp = hrt_absolute_time();
+	state.source_timestamp = peer.timestamp;
+	state.time_utc_usec = peer.time_utc_usec;
+	state.source_system = msg->sysid;
+	state.lat = peer.lat;
+	state.lon = peer.lon;
+	state.alt = peer.alt;
+	memcpy(state.vel_ned, peer.vel_ned, sizeof(state.vel_ned));
+	state.eph = peer.eph;
+	state.epv = peer.epv;
+	state.mission_id = peer.mission_id;
+	state.mission_seq = peer.mission_seq;
+	state.mission_state = peer.mission_state;
+	_zebu_swarm_peer_state_rx_pub.publish(state);
 }
 
 void MavlinkReceiver::handle_message_zebu_swarm_command(mavlink_message_t *msg)
-{
-	if (msg->sysid != _param_zsw_gcs_sys.get() || msg->sysid == _mavlink.get_system_id()) { return; }
-
-	mavlink_zebu_swarm_command_t mavlink_cmd;
-	mavlink_msg_zebu_swarm_command_decode(msg, &mavlink_cmd);
-	if (mavlink_cmd.target_drone_id != 0 && mavlink_cmd.target_drone_id != _mavlink.get_system_id()) { return; }
-
-	zebu_swarm_command_s uorb_cmd{};
-	memset(&uorb_cmd, 0, sizeof(uorb_cmd));
-
-	uorb_cmd.timestamp       = hrt_absolute_time();
-	uorb_cmd.cmd_seq         = mavlink_cmd.cmd_seq;
-	uorb_cmd.target_drone_id = mavlink_cmd.target_drone_id;
-	uorb_cmd.command         = mavlink_cmd.command;
-	uorb_cmd.param1          = mavlink_cmd.param1;
-	uorb_cmd.param2          = mavlink_cmd.param2;
-
-	_zebu_swarm_command_rx_pub.publish(uorb_cmd);
-}
-
-void MavlinkReceiver::handle_message_zebu_swarm_goal(mavlink_message_t *msg)
 {
 	if (msg->sysid != _param_zsw_gcs_sys.get() || msg->sysid == _mavlink.get_system_id()) {
 		return;
 	}
 
-	mavlink_zebu_swarm_goal_t request{};
-	mavlink_msg_zebu_swarm_goal_decode(msg, &request);
+	mavlink_zebu_swarm_command_t request{};
+	mavlink_msg_zebu_swarm_command_decode(msg, &request);
 
-	if (request.mission_id == 0 || request.mission_type != ZEBU_SWARM_MISSION_TYPE_GOTO
-	    || request.target_lat < -900000000 || request.target_lat > 900000000
-	    || request.target_lon < -1800000000 || request.target_lon > 1800000000
-	    || !PX4_ISFINITE(request.target_height_agl) || request.target_height_agl <= 0.f) {
+	if (request.target_system != 0 && request.target_system != _mavlink.get_system_id()) {
 		return;
 	}
 
-	zebu_swarm_goal_s goal{};
-	goal.timestamp = hrt_absolute_time();
-	goal.mission_id = request.mission_id;
-	goal.target_lat = request.target_lat;
-	goal.target_lon = request.target_lon;
-	goal.target_height_agl = request.target_height_agl;
-	goal.mission_type = request.mission_type;
-	_zebu_swarm_goal_rx_pub.publish(goal);
+	if (request.mission_id == 0 || request.target_lat < -900000000 || request.target_lat > 900000000
+	    || request.target_lon < -1800000000 || request.target_lon > 1800000000 || request.target_height <= 0
+	    || std::fpclassify(request.param1) != FP_ZERO || std::fpclassify(request.param2) != FP_ZERO) {
+		return;
+	}
+
+	zebu_swarm_mission_command_s command{};
+	command.timestamp = hrt_absolute_time();
+	command.time_utc_usec = request.time_utc_usec;
+	command.target_system = request.target_system;
+	command.mission_id = request.mission_id;
+	command.target_lat = request.target_lat;
+	command.target_lon = request.target_lon;
+	command.target_height = request.target_height;
+	command.param1 = request.param1;
+	command.param2 = request.param2;
+	_zebu_swarm_mission_command_rx_pub.publish(command);
 }
 
 void MavlinkReceiver::print_detailed_rx_stats() const

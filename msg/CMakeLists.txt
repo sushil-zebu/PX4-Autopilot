@@ -252,6 +252,8 @@ set(msg_files
 	ZebuSwarmCommand.msg
 	ZebuSwarmDroneState.msg
 	ZebuSwarmGoal.msg
+	ZebuSwarmMissionCommand.msg
+	ZebuSwarmPeerState.msg
 	versioned/ActuatorMotors.msg
 	versioned/ActuatorServos.msg
 	versioned/AirspeedValidated.msg

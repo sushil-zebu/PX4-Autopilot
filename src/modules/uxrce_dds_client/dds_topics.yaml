@@ -128,14 +128,14 @@ publications:
     type: px4_msgs::msg::InputRc
     rate_limit: 10.
 
-  - topic: /fmu/out/zebu_swarm_drone_state_rx
-    type: px4_msgs::msg::ZebuSwarmDroneState
+  - topic: /fmu/out/zebu_swarm_peer_state_rx
+    type: px4_msgs::msg::ZebuSwarmPeerState
 
-  - topic: /fmu/out/zebu_swarm_command_rx
-    type: px4_msgs::msg::ZebuSwarmCommand
+  - topic: /fmu/out/zebu_swarm_mission_command_rx
+    type: px4_msgs::msg::ZebuSwarmMissionCommand
 
-  - topic: /fmu/out/zebu_swarm_drone_state_tx
-    type: px4_msgs::msg::ZebuSwarmDroneState
+  - topic: /fmu/out/zebu_swarm_peer_state_tx
+    type: px4_msgs::msg::ZebuSwarmPeerState
 
 # Create uORB::Publication
 subscriptions:
@@ -250,14 +250,14 @@ subscriptions:
   - topic: /fmu/in/landing_gear
     type: px4_msgs::msg::LandingGear
 
-  # - topic: /fmu/in/zebu_swarm_drone_state_rx
-  #   type: px4_msgs::msg::ZebuSwarmDroneState
+  # - topic: /fmu/in/zebu_swarm_peer_state_rx
+  #   type: px4_msgs::msg::ZebuSwarmPeerState
 
-  # - topic: /fmu/initial/zebu_swarm_command_rx
-  #   type: px4_msgs::msg::ZebuSwarmCommand
+  # - topic: /fmu/initial/zebu_swarm_mission_command_rx
+  #   type: px4_msgs::msg::ZebuSwarmMissionCommand
 
-  # - topic: /fmu/in/zebu_swarm_drone_state_tx
-  #   type: px4_msgs::msg::ZebuSwarmDroneState
+  # - topic: /fmu/in/zebu_swarm_peer_state_tx
+  #   type: px4_msgs::msg::ZebuSwarmPeerState
 
 # Subscriptions multiplexed to uORB multi-instances (optionally demultiplexed based on a message field)
 subscriptions_multi:

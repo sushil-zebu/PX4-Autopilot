@@ -35,14 +35,21 @@ px4_add_module(
 	MODULE modules__zebu_swarm
 	MAIN zebu_swarm
 	MODULE_CONFIG module.yaml
-    STACK_MAIN 2000
+	STACK_MAIN 2000
 	SRCS
 		ZebuSwarmState.cpp
 		ZebuSwarmState.hpp
 		ZebuSwarmCommand.cpp
 		ZebuSwarmCommand.hpp
-		ZebuSwarmMission.cpp
-		ZebuSwarmMission.hpp
+		SwarmTime.hpp
+		missions/ZebuSwarmMission.cpp
+		missions/ZebuSwarmMission.hpp
+		missions/SwarmPeers.cpp
+		missions/SwarmPeers.hpp
+		missions/IndividualGoto.hpp
+		missions/CoordinatedGoto.cpp
+		missions/CoordinatedGoto.hpp
+		missions/OffboardControl.cpp
 	DEPENDS
 		geo
 		px4_work_queue
